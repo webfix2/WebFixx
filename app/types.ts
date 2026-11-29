@@ -115,6 +115,7 @@ enrichmentContext?: string; // Optional context for enrichment: what to search f
   shouldSendMessage?: boolean; // Send DM to all social profiles in CSV
   platform?: string; // Social target platform (tiktok/twitter/instagram/…)
   engagementMode?: boolean; // true = perform write actions (like/comment/follow), false = read/scrape only
+  allowComments?: boolean; // master switch; false disables public comments/replies (likes/follows/DMs still run)
   requireAiForComments?: boolean; // when true, never post a comment/reply if AI is unavailable
   targetedComments?: boolean; // when true, AI screens comments/messages and only on-target ones get replies
 

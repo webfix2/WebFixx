@@ -166,6 +166,7 @@ function campaignFromRowObject(row: Record<string, any>, fallbackId: string): Ca
     tagStatus: settingsObj.tagStatus || {},
     postStatus: postStatusObj,
     shouldSendMessage: settingsObj.shouldSendMessage || false,
+    allowComments: !!(settingsObj.allowComments ?? contextObj.allowComments ?? true),
     requireAiForComments: !!(settingsObj.requireAiForComments ?? contextObj.requireAiForComments),
     targetedComments: !!(settingsObj.targetedComments ?? contextObj.targetedComments),
     campaignMode: resolvedMode,

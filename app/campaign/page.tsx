@@ -285,6 +285,7 @@ export default function Campaign() {
         shouldSendMessage: settingsObj.shouldSendMessage || false,
         // Legacy rows stored these toggles only in the context column — fall
         // back there so an edit never silently turns them off.
+        allowComments: !!(settingsObj.allowComments ?? contextObj.allowComments ?? true),
         requireAiForComments: !!(settingsObj.requireAiForComments ?? contextObj.requireAiForComments),
         targetedComments: !!(settingsObj.targetedComments ?? contextObj.targetedComments),
         campaignMode: resolvedMode,
@@ -431,6 +432,9 @@ export default function Campaign() {
     shouldSendMessage: campaign.shouldSendMessage || false,
     // MUST round-trip through edit/save — without this the "Never comment without
     // AI" checkbox is dropped from the sheet and the engine falls back to emojis.
+    allowComments: campaign.allowComments === undefined || campaign.allowComments === null || String(campaign.allowComments).trim() === ''
+      ? true
+      : (campaign.allowComments === true || String(campaign.allowComments).toLowerCase() === 'true'),
     requireAiForComments: campaign.requireAiForComments === true || String(campaign.requireAiForComments || '').toLowerCase() === 'true',
     targetedComments: campaign.targetedComments === true || String(campaign.targetedComments || '').toLowerCase() === 'true',
     campaignMode: campaign.campaignMode || (campaign.fileUrl ? 'file' : 'interactions-only'),
