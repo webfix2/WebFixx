@@ -39,22 +39,30 @@ import UpgradePlanModal from '../components/admin/settings/UpgradePlanModal';
 // Human-readable explanation for a paused/resting campaign, from engine fields.
 function statusReasonText(c: Campaign): string {
   const engine = (c.lastEngineError || '').trim();
+  const resumeErr = String((c as any).lastResumeError || '').trim();
   const detail = (c.restDetail || '').trim();
   const reason = (c.restReason || c.pauseReason || '').trim();
-  if (engine) {
-    if (/no eligible engine server|not routing to unrelated/i.test(engine)) {
+  const transportErr = resumeErr || engine;
+  const reasonLabel = (r: string) => {
+    if (r === 'limit_reached') return detail ? `Quota reached: ${detail.slice(0, 140)}` : 'Sending quota reached; auto-resumes when the window resets.';
+    if (r === 'hourly_rate_limit') return 'Hourly/platform rate limit reached; auto-resumes on the next window.';
+    if (r === 'retry_pending') return 'Some rows await retry; resume to continue.';
+    if (r === 'paused_by_admin') return 'Paused manually.';
+    if (r === 'engine_dead') return 'Engine stopped/unreachable; auto-retry scheduled.';
+    if (r === 'resume_dispatch_failed') return 'Resume dispatch failed; auto-retry scheduled.';
+    if (r) return r.replace(/_/g, ' ');
+    return '';
+  };
+  const base = reasonLabel(reason) || (detail ? detail.slice(0, 140) : '');
+  if (transportErr) {
+    const short = transportErr.slice(0, 140);
+    if (base) return `${base} (Scheduler: ${short})`;
+    if (/no eligible engine server|not routing to unrelated/i.test(transportErr)) {
       return 'Resume failed: no eligible engine server. Start the engine and retry.';
     }
-    return `Engine error: ${engine.slice(0, 140)}`;
+    return `Engine error: ${short}`;
   }
-  if (reason === 'limit_reached') {
-    return detail ? `Quota reached: ${detail.slice(0, 140)}` : 'Sending quota reached; auto-resumes when the window resets.';
-  }
-  if (reason === 'retry_pending') return 'Some rows await retry; resume to continue.';
-  if (reason === 'paused_by_admin') return 'Paused manually.';
-  if (reason) return reason;
-  if (detail) return detail.slice(0, 140);
-  return '';
+  return base;
 }
 
 export default function Campaign() {
@@ -305,6 +313,8 @@ export default function Campaign() {
         restDetail: settingsObj.restDetail || null,
         pauseReason: settingsObj.pauseReason || null,
         lastEngineError: settingsObj.lastEngineError || null,
+        lastResumeError: settingsObj.lastResumeError || null,
+        lastResumeErrorAt: settingsObj.lastResumeErrorAt || null,
         isSetupComplete: settingsObj.isSetupComplete ||
           !!(settingsObj.validationStaged || settingsObj.enrichmentStaged ||
              settingsObj.aiPersonalizationStaged || settingsObj.executeStaged || settingsObj.interactionStaged) || false,
@@ -835,7 +845,7 @@ export default function Campaign() {
                 effectiveStatus === 'failed' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' :
                 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
               }`}>
-                {isResting ? `Resting (${restRemainingMin}m left)` : effectiveStatus === 'running' ? `Running · ${daysRemaining}d left` : (isExpired && effectiveStatus === 'draft' ? 'Expired' : effectiveStatus)}
+                {isResting ? `Resting (${restRemainingMin > 0 ? `${restRemainingMin}m left` : "retry pending"})` : effectiveStatus === 'running' ? `Running · ${daysRemaining}d left` : (isExpired && effectiveStatus === 'draft' ? 'Expired' : effectiveStatus)}
               </span>
               {campaign.replyFilterInstalled && (
                 <span

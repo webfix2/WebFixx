@@ -46,23 +46,30 @@ interface CSVRow {
 // the main view while still explaining WHY the campaign stopped.
 function statusReasonText(c: Campaign): string {
   const engine = (c.lastEngineError || '').trim();
+  const resumeErr = String((c as any).lastResumeError || '').trim();
   const detail = (c.restDetail || '').trim();
   const reason = (c.restReason || c.pauseReason || '').trim();
-  if (engine) {
-    if (/no eligible engine server|not routing to unrelated/i.test(engine)) {
+  const transportErr = resumeErr || engine;
+  const reasonLabel = (r: string) => {
+    if (r === 'limit_reached') return detail ? `Quota reached — sending rests until the limit window resets. ${detail.slice(0, 160)}` : 'Sending quota reached — the campaign will auto-resume when the limit window resets.';
+    if (r === 'hourly_rate_limit') return 'Hourly/platform rate limit reached; auto-resumes on the next window.';
+    if (r === 'retry_pending') return 'Some rows are awaiting retry; resume to continue them.';
+    if (r === 'paused_by_admin') return 'Paused manually.';
+    if (r === 'engine_dead') return 'Engine stopped/unreachable; auto-retry scheduled.';
+    if (r === 'resume_dispatch_failed') return 'Resume dispatch failed; auto-retry scheduled.';
+    if (r) return r.replace(/_/g, ' ');
+    return '';
+  };
+  const base = reasonLabel(reason) || (detail ? detail.slice(0, 160) : '');
+  if (transportErr) {
+    const short = transportErr.slice(0, 160);
+    if (base) return `${base} (Scheduler: ${short})`;
+    if (/no eligible engine server|not routing to unrelated/i.test(transportErr)) {
       return 'Resume failed: no eligible engine server for this campaign category/platform. Start the engine and retry the resume.';
     }
-    return `Engine error: ${engine.slice(0, 160)}`;
+    return `Engine error: ${short}`;
   }
-  if (reason === 'limit_reached') {
-    if (detail) return `Quota reached — sending rests until the limit window resets. ${detail.slice(0, 160)}`;
-    return 'Sending quota reached — the campaign will auto-resume when the limit window resets.';
-  }
-  if (reason === 'retry_pending') return 'Some rows are awaiting retry; resume to continue them.';
-  if (reason === 'paused_by_admin') return 'Paused manually.';
-  if (reason) return reason;
-  if (detail) return detail.slice(0, 160);
-  return '';
+  return base;
 }
 
 const PLATFORM_ACTION_LABELS: Array<{ key: string; label: string }> = [
@@ -193,6 +200,8 @@ function campaignFromRowObject(row: Record<string, any>, fallbackId: string): Ca
     restDetail: settingsObj.restDetail || null,
     pauseReason: settingsObj.pauseReason || null,
     lastEngineError: settingsObj.lastEngineError || null,
+    lastResumeError: settingsObj.lastResumeError || null,
+    lastResumeErrorAt: settingsObj.lastResumeErrorAt || null,
     isSetupComplete: settingsObj.isSetupComplete ||
       !!(settingsObj.validationStaged || settingsObj.enrichmentStaged ||
          settingsObj.aiPersonalizationStaged || settingsObj.executeStaged || settingsObj.interactionStaged) || false,

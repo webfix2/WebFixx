@@ -96,6 +96,8 @@ enrichmentContext?: string; // Optional context for enrichment: what to search f
   restDetail?: string | null; // human-readable quota detail from the engine
   pauseReason?: string | null; // why the campaign is paused (e.g. retry_pending)
   lastEngineError?: string | null; // relay/dispatch error from a failed resume
+  lastResumeError?: string | null;
+  lastResumeErrorAt?: string | null;
 
   // Setup completion tracking
   isSetupComplete?: boolean; // True when campaign setup wizard is fully completed
